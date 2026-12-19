@@ -69,6 +69,23 @@ def test_monthly_rollover_names_and_bounds() -> None:
     assert "FROM ('2025-03-01') TO ('2025-04-01')" in stmts[2]
 
 
+def test_monthly_rollover_keeps_parent_schema() -> None:
+    spec = PartitionSpec(
+        table="analytics.events",
+        columns_sql="id bigint, ts timestamptz",
+        partition_by=["ts"],
+    )
+    mgr = PartitionManager(spec=spec)
+    (create,) = mgr.monthly_rollover_ddl(start_year=2025, start_month=1, count=1)
+    assert create.startswith(
+        'CREATE TABLE "analytics"."events_y2025m01" PARTITION OF "analytics"."events" '
+    )
+    # Retention over the same table must target the partition that was created.
+    ranges = monthly_ranges(spec.table, 2025, 1, 1)
+    drops = mgr.retention_drop_ddl(ranges, today=date(2025, 6, 15), keep_months=3)
+    assert drops == ['DROP TABLE IF EXISTS "analytics"."events_y2025m01";']
+
+
 def test_monthly_rollover_requires_range() -> None:
     spec = PartitionSpec(
         table="u", columns_sql="id bigint", partition_by=["id"], strategy="hash"

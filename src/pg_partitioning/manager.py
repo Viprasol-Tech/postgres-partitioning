@@ -133,9 +133,8 @@ class PartitionManager:
         """
         if self.spec.strategy != "range":
             raise ValueError("monthly rollover requires the range strategy")
-        prefix = self.spec.table.split(".")[-1]
         statements: list[str] = []
-        for r in monthly_ranges(prefix, start_year, start_month, count):
+        for r in monthly_ranges(self.spec.table, start_year, start_month, count):
             statements.append(
                 self.create_range_partition_ddl(
                     r.name,
